@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -46,6 +47,17 @@ def cmd_ask(args: argparse.Namespace) -> int:
         result = ask(args.question, store, embedder, get_answerer(args.llm), top_k=args.top_k)
     finally:
         store.close()
+    if args.json:
+        payload = {
+            "question": args.question,
+            "answer": result.text,
+            "sources": [
+                {"source": h.source, "chunk": h.index, "score": round(h.score, 4), "text": h.text}
+                for h in result.hits
+            ],
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
     print(result.text)
     if args.show_sources:
         print("\nSources:")
@@ -118,6 +130,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--llm", choices=["claude", "none"], default="claude")
     p.add_argument("--top-k", type=int, default=4)
     p.add_argument("--show-sources", action="store_true")
+    p.add_argument("--json", action="store_true", help="print the answer and sources as JSON")
     p.set_defaults(func=cmd_ask)
 
     p = sub.add_parser("eval", help="check retrieval against a questions file")

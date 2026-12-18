@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -114,3 +115,16 @@ def test_cli_reports_unchanged_files(tmp_path, capsys):
     assert main(args) == 0
     out = capsys.readouterr().out
     assert "Unchanged, skipped: 1 file(s)" in out
+
+
+def test_cli_ask_json_output(tmp_path, capsys):
+    index = ["--index", str(tmp_path / "idx"), "--embedder", "hashing"]
+    assert main([*index, "ingest", str(DOCS)]) == 0
+    capsys.readouterr()
+    assert main([*index, "ask", "Kitob necha kunga beriladi?", "--llm", "none", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["question"] == "Kitob necha kunga beriladi?"
+    assert "14 kunga" in payload["answer"]
+    first = payload["sources"][0]
+    assert first["source"].endswith("kutubxona-qoidalari.md")
+    assert set(first) == {"source", "chunk", "score", "text"}
