@@ -1,5 +1,7 @@
 # docqa: ask questions about your own documents
 
+[![CI](https://github.com/Asliddinvin/rag-doc-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/Asliddinvin/rag-doc-qa/actions/workflows/ci.yml)
+
 `docqa` is a small retrieval-augmented generation (RAG) tool. Point it at a folder of
 notes, policies or manuals, then ask questions in plain language. It finds the most
 relevant passages with a local [Qdrant](https://qdrant.tech/) index and asks Claude to
@@ -92,6 +94,8 @@ pip install -e ".[dev]"
 pytest
 ruff check . && ruff format --check .
 ```
+
+GitHub Actions runs the same checks on Python 3.10, 3.12 and 3.13 for every push and pull request.
 
 The tests use the hashing embedder and an in-memory Qdrant, and they mock the Claude
 client, so they need neither internet access nor an API key.
