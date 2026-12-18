@@ -12,6 +12,7 @@ the no-LLM mode.
 
 ## Features
 
+- **Word support:** reads `.docx` files with the standard library, tables included.
 - **PDF support:** reads the text layer of PDF files (install the `pdf` extra).
 - **Local vector search:** Qdrant in embedded mode, stored in a folder. No server to run.
 - **Multilingual embeddings:** a small sentence-transformer model through
@@ -34,7 +35,7 @@ question ──> embedding ──> top-k search ──────┘
                                └──> numbered passages + question ──> Claude ──> answer [1][2]
 ```
 
-1. `loaders.py` reads `.txt`, `.md`, `.rst` and, with the `pdf` extra, `.pdf` files.
+1. `loaders.py` reads `.txt`, `.md`, `.rst`, `.docx` and, with the `pdf` extra, `.pdf` files.
    Scanned PDFs need OCR first, because only the text layer is read.
 2. `chunking.py` groups paragraphs into chunks of about 500 characters, repeating one
    paragraph between neighbours so that answers on a boundary aren't lost.
