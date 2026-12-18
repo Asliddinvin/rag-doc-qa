@@ -83,11 +83,33 @@ on paraphrased questions. Use the same `--embedder` for `ingest` and `ask`.
 | --- | --- |
 | `docqa ingest <path>` | Index a file or every supported file in a folder |
 | `docqa ask "<question>"` | Answer a question (`--llm claude` or `none`, `--top-k`, `--show-sources`) |
+| `docqa eval <questions.jsonl>` | Measure retrieval: hit@1, hit@k and MRR (`--top-k`) |
 | `docqa stats` | Show the embedder, chunk count and indexed files |
 | `docqa reset` | Delete the index folder |
 
 Global options: `--index <folder>` (default `.docqa`) and `--embedder fastembed|hashing`.
 Set `DOCQA_CLAUDE_MODEL` to use a different Claude model.
+
+## Measuring retrieval
+
+Before tuning chunk sizes or swapping embedders, it helps to know how often the right
+document comes back. Write one JSON object per line with the question and the file that
+should answer it:
+
+```json
+{"question": "How much is the internet allowance?", "source": "remote-work-policy.md"}
+```
+
+Then run:
+
+```bash
+docqa ingest examples/docs
+docqa eval examples/questions.jsonl
+```
+
+It prints hit@1 (the right file came first), hit@k (it was in the top k) and MRR, and
+lists the questions that missed. With the offline hashing embedder, the ten example
+questions all find the right file first.
 
 ## Development
 
