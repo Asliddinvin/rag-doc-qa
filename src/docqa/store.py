@@ -69,16 +69,33 @@ class VectorStore:
     def delete_source(self, source: str) -> None:
         self.client.delete(
             COLLECTION,
-            points_selector=models.FilterSelector(
-                filter=models.Filter(
-                    must=[
-                        models.FieldCondition(key="source", match=models.MatchValue(value=source))
-                    ]
-                )
-            ),
+            points_selector=models.FilterSelector(filter=self._source_filter(source)),
         )
 
-    def add(self, chunks: list[Chunk], vectors: list[list[float]]) -> None:
+    @staticmethod
+    def _source_filter(source: str) -> models.Filter:
+        return models.Filter(
+            must=[models.FieldCondition(key="source", match=models.MatchValue(value=source))]
+        )
+
+    def fingerprint(self, source: str) -> str | None:
+        """Return the content fingerprint stored with ``source``, or None if it is not indexed."""
+        points, _ = self.client.scroll(
+            COLLECTION,
+            scroll_filter=self._source_filter(source),
+            limit=1,
+            with_payload=["fingerprint"],
+        )
+        if not points:
+            return None
+        return points[0].payload.get("fingerprint")
+
+    def add(
+        self,
+        chunks: list[Chunk],
+        vectors: list[list[float]],
+        fingerprint: str | None = None,
+    ) -> None:
         if len(chunks) != len(vectors):
             raise ValueError("chunks and vectors must have the same length")
         if not chunks:
@@ -87,7 +104,12 @@ class VectorStore:
             models.PointStruct(
                 id=self._point_id(chunk),
                 vector=vector,
-                payload={"source": chunk.source, "index": chunk.index, "text": chunk.text},
+                payload={
+                    "source": chunk.source,
+                    "index": chunk.index,
+                    "text": chunk.text,
+                    "fingerprint": fingerprint,
+                },
             )
             for chunk, vector in zip(chunks, vectors, strict=True)
         ]

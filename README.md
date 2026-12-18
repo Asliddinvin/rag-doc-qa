@@ -82,7 +82,7 @@ on paraphrased questions. Use the same `--embedder` for `ingest` and `ask`.
 
 | Command | What it does |
 | --- | --- |
-| `docqa ingest <path>` | Index a file or every supported file in a folder |
+| `docqa ingest <path>` | Index a file or every supported file in a folder; unchanged files are skipped (`--force` re-indexes all) |
 | `docqa ask "<question>"` | Answer a question (`--llm claude` or `none`, `--top-k`, `--show-sources`) |
 | `docqa eval <questions.jsonl>` | Measure retrieval: hit@1, hit@k and MRR (`--top-k`) |
 | `docqa stats` | Show the embedder, chunk count and indexed files |
