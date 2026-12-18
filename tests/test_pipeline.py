@@ -79,3 +79,38 @@ def test_cli_end_to_end(tmp_path, capsys):
     out = capsys.readouterr().out
     assert code == 0
     assert "2 000 so'm" in out and "Sources:" in out
+
+
+def test_reingest_skips_unchanged_files(tmp_path, store_and_embedder):
+    store, emb = store_and_embedder
+    (tmp_path / "a.md").write_text("Alpha document about trains.", encoding="utf-8")
+    (tmp_path / "b.md").write_text("Beta document about boats.", encoding="utf-8")
+    first = ingest(tmp_path, store, emb)
+    assert first.files == 2 and first.unchanged == []
+
+    (tmp_path / "b.md").write_text("Beta document, now about planes.", encoding="utf-8")
+    second = ingest(tmp_path, store, emb)
+    assert second.files == 1
+    assert second.unchanged == [str(tmp_path / "a.md")]
+    hits = ask("planes", store, emb, ExtractiveAnswerer(), top_k=1).hits
+    assert "planes" in hits[0].text
+
+
+def test_force_and_new_chunk_size_reindex(tmp_path, store_and_embedder):
+    store, emb = store_and_embedder
+    (tmp_path / "a.md").write_text("Alpha document about trains.", encoding="utf-8")
+    ingest(tmp_path, store, emb)
+    assert ingest(tmp_path, store, emb, force=True).files == 1
+    assert ingest(tmp_path, store, emb, max_chars=300).files == 1
+    assert ingest(tmp_path, store, emb, max_chars=300).unchanged == [str(tmp_path / "a.md")]
+
+
+def test_cli_reports_unchanged_files(tmp_path, capsys):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "a.md").write_text("Alpha document about trains.", encoding="utf-8")
+    args = ["--index", str(tmp_path / "idx"), "--embedder", "hashing", "ingest", str(docs)]
+    assert main(args) == 0
+    assert main(args) == 0
+    out = capsys.readouterr().out
+    assert "Unchanged, skipped: 1 file(s)" in out

@@ -24,10 +24,14 @@ def _open_store(args: argparse.Namespace):
 def cmd_ingest(args: argparse.Namespace) -> int:
     embedder, store = _open_store(args)
     try:
-        report = ingest(Path(args.path), store, embedder, max_chars=args.max_chars)
+        report = ingest(
+            Path(args.path), store, embedder, max_chars=args.max_chars, force=args.force
+        )
     finally:
         store.close()
     print(f"Indexed {report.files} file(s), {report.chunks} chunk(s) into {args.index}")
+    if report.unchanged:
+        print(f"Unchanged, skipped: {len(report.unchanged)} file(s). Use --force to re-index.")
     for source in report.skipped:
         print(f"  skipped (no text): {source}")
     return 0
@@ -106,6 +110,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("ingest", help="index a file or folder")
     p.add_argument("path")
     p.add_argument("--max-chars", type=int, default=500)
+    p.add_argument("--force", action="store_true", help="re-index files even if unchanged")
     p.set_defaults(func=cmd_ingest)
 
     p = sub.add_parser("ask", help="ask a question")
