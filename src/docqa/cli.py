@@ -1,0 +1,112 @@
+"""Command line interface: ``docqa ingest``, ``docqa ask``, ``docqa stats``, ``docqa reset``."""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import sys
+from pathlib import Path
+
+from .embeddings import get_embedder
+from .llm import get_answerer
+from .pipeline import ask, ingest
+from .store import VectorStore
+
+DEFAULT_INDEX = Path(".docqa")
+
+
+def _open_store(args: argparse.Namespace):
+    embedder = get_embedder(args.embedder)
+    return embedder, VectorStore(args.index, embedder.name, embedder.dim)
+
+
+def cmd_ingest(args: argparse.Namespace) -> int:
+    embedder, store = _open_store(args)
+    try:
+        report = ingest(Path(args.path), store, embedder, max_chars=args.max_chars)
+    finally:
+        store.close()
+    print(f"Indexed {report.files} file(s), {report.chunks} chunk(s) into {args.index}")
+    for source in report.skipped:
+        print(f"  skipped (no text): {source}")
+    return 0
+
+
+def cmd_ask(args: argparse.Namespace) -> int:
+    embedder, store = _open_store(args)
+    try:
+        if store.count() == 0:
+            print("The index is empty. Run `docqa ingest <folder>` first.", file=sys.stderr)
+            return 1
+        result = ask(args.question, store, embedder, get_answerer(args.llm), top_k=args.top_k)
+    finally:
+        store.close()
+    print(result.text)
+    if args.show_sources:
+        print("\nSources:")
+        for i, hit in enumerate(result.hits, start=1):
+            print(f"  [{i}] {hit.source} (chunk {hit.index}, score {hit.score:.3f})")
+    return 0
+
+
+def cmd_stats(args: argparse.Namespace) -> int:
+    embedder, store = _open_store(args)
+    try:
+        sources = store.sources()
+        print(f"Embedder: {embedder.name}")
+        print(f"Chunks:   {store.count()}")
+        print(f"Files:    {len(sources)}")
+        for source in sources:
+            print(f"  - {source}")
+    finally:
+        store.close()
+    return 0
+
+
+def cmd_reset(args: argparse.Namespace) -> int:
+    if args.index.exists():
+        shutil.rmtree(args.index)
+        print(f"Removed {args.index}")
+    else:
+        print("Nothing to remove.")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="docqa", description=__doc__)
+    parser.add_argument("--index", type=Path, default=DEFAULT_INDEX, help="index folder")
+    parser.add_argument(
+        "--embedder",
+        choices=["fastembed", "hashing"],
+        default="fastembed",
+        help="fastembed: local multilingual model; hashing: no download, lexical only",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("ingest", help="index a file or folder")
+    p.add_argument("path")
+    p.add_argument("--max-chars", type=int, default=500)
+    p.set_defaults(func=cmd_ingest)
+
+    p = sub.add_parser("ask", help="ask a question")
+    p.add_argument("question")
+    p.add_argument("--llm", choices=["claude", "none"], default="claude")
+    p.add_argument("--top-k", type=int, default=4)
+    p.add_argument("--show-sources", action="store_true")
+    p.set_defaults(func=cmd_ask)
+
+    p = sub.add_parser("stats", help="show what is indexed")
+    p.set_defaults(func=cmd_stats)
+
+    p = sub.add_parser("reset", help="delete the index")
+    p.set_defaults(func=cmd_reset)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

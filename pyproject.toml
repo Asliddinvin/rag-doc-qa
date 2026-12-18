@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docqa"
+version = "0.1.0"
+description = "Ask questions about your own documents: local Qdrant retrieval plus an LLM answer with sources."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Asliddin Mehriddinov" }]
+dependencies = [
+    "qdrant-client>=1.12",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+embed = ["fastembed>=0.4"]
+claude = ["anthropic>=0.40"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+docqa = "docqa.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
