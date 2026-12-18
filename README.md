@@ -12,6 +12,7 @@ the no-LLM mode.
 
 ## Features
 
+- **PDF support:** reads the text layer of PDF files (install the `pdf` extra).
 - **Local vector search:** Qdrant in embedded mode, stored in a folder. No server to run.
 - **Multilingual embeddings:** a small sentence-transformer model through
   [fastembed](https://github.com/qdrant/fastembed), downloaded once and then used offline.
@@ -33,7 +34,8 @@ question ──> embedding ──> top-k search ──────┘
                                └──> numbered passages + question ──> Claude ──> answer [1][2]
 ```
 
-1. `loaders.py` reads `.txt`, `.md` and `.rst` files.
+1. `loaders.py` reads `.txt`, `.md`, `.rst` and, with the `pdf` extra, `.pdf` files.
+   Scanned PDFs need OCR first, because only the text layer is read.
 2. `chunking.py` groups paragraphs into chunks of about 500 characters, repeating one
    paragraph between neighbours so that answers on a boundary aren't lost.
 3. `embeddings.py` turns each chunk into a vector.
@@ -48,7 +50,7 @@ Requires Python 3.10 or newer.
 git clone https://github.com/Asliddinvin/rag-doc-qa.git
 cd rag-doc-qa
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[embed,claude]"
+pip install -e ".[embed,claude,pdf]"
 ```
 
 Give the Claude client credentials, either by signing in or with an API key:

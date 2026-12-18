@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".rst"}
+PDF_SUFFIX = ".pdf"
 
 
 @dataclass(frozen=True)
@@ -15,14 +16,41 @@ class Document:
     text: str
 
 
+def _pdf_available() -> bool:
+    try:
+        import pypdf  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 def supported_suffixes() -> set[str]:
-    return set(TEXT_SUFFIXES)
+    suffixes = set(TEXT_SUFFIXES)
+    if _pdf_available():
+        suffixes.add(PDF_SUFFIX)
+    return suffixes
+
+
+def read_pdf(path: Path) -> str:
+    """Extract the text layer of a PDF, one block per page.
+
+    Scanned PDFs without a text layer come back empty; run OCR on them first.
+    """
+    try:
+        from pypdf import PdfReader
+    except ImportError as exc:  # pragma: no cover - depends on optional extra
+        raise RuntimeError("Run `pip install -e .[pdf]` to read PDF files.") from exc
+    reader = PdfReader(str(path))
+    pages = [(page.extract_text() or "").strip() for page in reader.pages]
+    return "\n\n".join(page for page in pages if page)
 
 
 def load_file(path: Path) -> Document:
     suffix = path.suffix.lower()
     if suffix in TEXT_SUFFIXES:
         return Document(source=str(path), text=path.read_text(encoding="utf-8", errors="replace"))
+    if suffix == PDF_SUFFIX:
+        return Document(source=str(path), text=read_pdf(path))
     raise ValueError(f"Unsupported file type: {path.name}")
 
 
