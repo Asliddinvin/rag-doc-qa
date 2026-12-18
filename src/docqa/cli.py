@@ -1,4 +1,4 @@
-"""Command line interface: ``docqa ingest``, ``docqa ask``, ``docqa stats``, ``docqa reset``."""
+"""Command line interface: ``ingest``, ``ask``, ``eval``, ``stats`` and ``reset``."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from .embeddings import get_embedder
+from .evaluate import evaluate, load_questions
 from .llm import get_answerer
 from .pipeline import ask, ingest
 from .store import VectorStore
@@ -46,6 +47,25 @@ def cmd_ask(args: argparse.Namespace) -> int:
         print("\nSources:")
         for i, hit in enumerate(result.hits, start=1):
             print(f"  [{i}] {hit.source} (chunk {hit.index}, score {hit.score:.3f})")
+    return 0
+
+
+def cmd_eval(args: argparse.Namespace) -> int:
+    questions = load_questions(Path(args.questions))
+    embedder, store = _open_store(args)
+    try:
+        if store.count() == 0:
+            print("The index is empty. Run `docqa ingest <folder>` first.", file=sys.stderr)
+            return 1
+        result = evaluate(questions, store, embedder, top_k=args.top_k)
+    finally:
+        store.close()
+    print(f"Questions: {result.total}")
+    print(f"hit@1:     {result.hit_rate_at_1:.0%}")
+    print(f"hit@{args.top_k}:     {result.hit_rate_at_k:.0%}")
+    print(f"MRR:       {result.mrr:.3f}")
+    for question in result.misses:
+        print(f"  missed: {question}")
     return 0
 
 
@@ -94,6 +114,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--top-k", type=int, default=4)
     p.add_argument("--show-sources", action="store_true")
     p.set_defaults(func=cmd_ask)
+
+    p = sub.add_parser("eval", help="check retrieval against a questions file")
+    p.add_argument("questions", help="JSON Lines file with question and source")
+    p.add_argument("--top-k", type=int, default=4)
+    p.set_defaults(func=cmd_eval)
 
     p = sub.add_parser("stats", help="show what is indexed")
     p.set_defaults(func=cmd_stats)
